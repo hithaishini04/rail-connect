@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RailConnect</title>
+
+    <style>
+       * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+header {
+    background: #102a43;
+    color: white;
+    padding: 25px;
+    text-align: center;
+}
+
+header h1 {
+    font-size: 32px;
+    margin-bottom: 8px;
+}
+
+.container {
+    background: white;
+    max-width: 1000px;
+    margin: 25px auto;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+}
+
+h2 {
+    color: #102a43;
+    margin-bottom: 20px;
+}
+
+h3 {
+    color: #2563eb;
+    margin: 18px 0 12px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 8px 0;
+    font-size: 15px;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+#trainResults,
+#bookingResult,
+#pnrResult,
+#bookingHistory,
+#cancelResult,
+#adminResult,
+#adminTrainList,
+#scheduleResult,
+#adminBookingList {
+    margin-top: 15px;
+    line-height: 1.8;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #e2e8f0;
+    margin: 15px 0;
+}
+
+@media (max-width: 700px) {
+    .container {
+        margin: 15px;
+        padding: 18px;
+    }
+
+    header h1 {
+        font-size: 25px;
+    }
+}
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>RailConnect</h1>
+    <p>Smart Train Reservation System</p>
+</header>
+
+<div class="container">
+    <h2>Search Trains</h2>
+
+    <input type="text" id="source" placeholder="From Station">
+    <input type="text" id="destination" placeholder="To Station">
+    <input type="date" id="journeyDate">
+
+    <br>
+    <button onclick="searchTrains()">Search Trains</button>
+
+    <div id="trainResults"></div>
+</div>
+
+<div class="container">
+    <h2>Check PNR Status</h2>
+
+    <input type="text" id="pnr" placeholder="Enter PNR Number">
+
+    <br>
+    <button onclick="checkPNR()">Check PNR</button>
+
+    <div id="pnrResult"></div>
+</div>
+
+<div class="container">
+    <h2>Cancel Train Ticket</h2>
+
+    <input type="text" id="cancelPnr" placeholder="Enter PNR">
+
+    <button onclick="cancelTicket()">Cancel Ticket</button>
+
+    <div id="cancelResult"></div>
+</div>
+
+<div class="container">
+    <h2>My Booking History</h2>
+
+    <button onclick="loadBookingHistory()">
+        View Booking History
+    </button>
+
+    <div id="bookingHistory"></div>
+</div>
+
+<script>
+    
+async function searchTrains() {
+
+    const results = document.getElementById("trainResults");
+
+    results.innerHTML = "Loading trains...";
+
+    try {
+        const response = await fetch("/api/trains");
+
+        const trains = await response.json();
+
+        results.innerHTML = "<h3>Available Trains</h3>";
+
+        trains.forEach(train => {
+            results.innerHTML += `
+                <div>
+                    <h3>${train.trainName}</h3>
+                    <p>Train Number: ${train.trainNumber}</p>
+                    <hr>
+                </div>
+            `;
+        });
+
+    } catch (error) {
+        results.innerHTML = "Unable to load trains.";
+    }
+}
+
+
+    
+async function checkPNR() {
+
+    const pnr = document.getElementById("pnr").value.trim();
+    const result = document.getElementById("pnrResult");
+
+    if (!pnr) {
+        result.innerHTML = "Please enter a PNR number.";
+        return;
+    }
+
+    result.innerHTML = "Checking PNR...";
+
+    try {
+        const response = await fetch(`/api/bookings/${encodeURIComponent(pnr)}`);
+
+        if (!response.ok) {
+            result.innerHTML = "PNR not found.";
+            return;
+        }
+
+        const booking = await response.json();
+
+        result.innerHTML = `
+            <h3>Booking Details</h3>
+            <p>PNR: ${booking.pnr}</p>
+            <p>Seats Booked: ${booking.seatsBooked}</p>
+            <p>Total Amount: ₹${booking.totalAmount}</p>
+            <p>Status: ${booking.bookingStatus}</p>
+        `;
+
+    } catch (error) {
+        result.innerHTML = "Unable to check PNR.";
+    }
+}
+
+async function bookTicket() {
+
+    const request = {
+        passengerName: document.getElementById("passengerName").value.trim(),
+        passengerAge: Number(document.getElementById("passengerAge").value),
+        passengerGender: document.getElementById("passengerGender").value,
+        scheduleId: Number(document.getElementById("scheduleId").value)
+    };
+
+    const result = document.getElementById("bookingResult");
+
+    if (!request.passengerName || request.passengerAge <= 0 ||
+        !request.passengerGender || request.scheduleId <= 0) {
+        result.innerHTML = "Please enter all passenger details correctly.";
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/bookings", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(request)
+        });
+
+        if (!response.ok) {
+            throw new Error("Booking failed. Check the schedule ID and seat availability.");
+        }
+
+        const booking = await response.json();
+
+        result.innerHTML = `
+    <h3>Booking Created!</h3>
+    <p>PNR: ${booking.pnr}</p>
+    <p>Booking ID: ${booking.bookingId}</p>
+    <p>Amount: ₹${booking.totalAmount}</p>
+    <p>Status: ${booking.bookingStatus}</p>
+
+    <button onclick="payNow(${booking.bookingId})">
+        Pay Now (Demo)
+    </button>
+`;
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+async function searchTrains() {
+
+    const source = document.getElementById("source").value.trim();
+    const destination = document.getElementById("destination").value.trim();
+    const date = document.getElementById("journeyDate").value;
+
+    const result = document.getElementById("trainResults");
+
+    if (!source || !destination || !date) {
+        result.innerHTML = "Please enter all search details.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/schedules/search?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}&date=${date}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to search trains.");
+        }
+
+        const schedules = await response.json();
+
+        if (schedules.length === 0) {
+            result.innerHTML = "No trains found.";
+            return;
+        }
+
+        result.innerHTML = schedules.map(schedule => `
+            <div>
+                <h3>${schedule.trainName}</h3>
+                <p>Train Number: ${schedule.trainNumber}</p>
+                <p>Schedule ID: ${schedule.scheduleId}</p>
+                <p>${schedule.sourceStation} → ${schedule.destinationStation}</p>
+                <p>Journey Date: ${schedule.journeyDate}</p>
+                <p>Departure: ${schedule.departureTime}</p>
+                <p>Arrival: ${schedule.arrivalTime}</p>
+                <p>Available Seats: ${schedule.availableSeats}</p>
+                <p>Fare: ₹${schedule.fare}</p>
+            </div>
+        `).join("");
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+async function loadBookingHistory() {
+
+    const result = document.getElementById("bookingHistory");
+
+    try {
+        const response = await fetch("/api/bookings/history/1");
+
+        if (!response.ok) {
+            throw new Error("Unable to load booking history.");
+        }
+
+        const bookings = await response.json();
+
+        if (bookings.length === 0) {
+            result.innerHTML = "No bookings found.";
+            return;
+        }
+
+        result.innerHTML = bookings.map(booking => `
+            <div class="container">
+                <h3>PNR: ${booking.pnr}</h3>
+                <p>Seats Booked: ${booking.seatsBooked}</p>
+                <p>Amount: ₹${booking.totalAmount}</p>
+                <p>Status: ${booking.bookingStatus}</p>
+            </div>
+        `).join("");
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+async function payNow(bookingId) {
+
+    const method = "DEMO";
+
+    try {
+        const response = await fetch(
+            `/api/payments/${bookingId}?method=${method}`,
+            {
+                method: "POST"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Demo payment failed.");
+        }
+
+        const payment = await response.json();
+
+        document.getElementById("bookingResult").innerHTML += `
+            <h3>Demo Payment Successful!</h3>
+            <p>Payment ID: ${payment.paymentId}</p>
+            <p>Payment Amount: ₹${payment.paymentAmount}</p>
+            <p>Payment Status: ${payment.paymentStatus}</p>
+        `;
+
+    } catch (error) {
+        document.getElementById("bookingResult").innerHTML +=
+            `<p>${error.message}</p>`;
+    }
+}
+
+async function cancelTicket() {
+
+    const pnr = document.getElementById("cancelPnr").value.trim();
+    const result = document.getElementById("cancelResult");
+
+    if (!pnr) {
+        result.innerHTML = "Please enter a PNR.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/bookings/cancel/${encodeURIComponent(pnr)}`,
+            {
+                method: "PUT"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Cancellation failed. Please check the PNR.");
+        }
+
+        const booking = await response.json();
+
+        result.innerHTML = `
+            <h3>Ticket Cancelled Successfully!</h3>
+            <p>PNR: ${booking.pnr}</p>
+            <p>Status: ${booking.bookingStatus}</p>
+        `;
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+async function addTrain() {
+
+    const trainNumber = document.getElementById("adminTrainNumber").value;
+    const trainName = document.getElementById("adminTrainName").value;
+
+    const result = document.getElementById("adminResult");
+
+    try {
+        const response = await fetch("/api/admin/trains", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                trainNumber: trainNumber,
+                trainName: trainName
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Unable to add train");
+        }
+
+        const train = await response.json();
+
+        result.innerHTML = `
+            <p>Train Added Successfully!</p>
+            <p>${train.trainName} (${train.trainNumber})</p>
+        `;
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+
+async function loadAdminTrains() {
+
+    const result = document.getElementById("adminTrainList");
+
+    try {
+        const response = await fetch("/api/admin/trains");
+
+        if (!response.ok) {
+            throw new Error("Unable to load trains");
+        }
+
+        const trains = await response.json();
+
+        result.innerHTML = trains.map(train => `
+            <p>${train.trainNumber} - ${train.trainName}</p>
+        `).join("");
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+async function addSchedule() {
+
+    const schedule = {
+        trainId: Number(document.getElementById("scheduleTrainId").value),
+        sourceStation: document.getElementById("scheduleSource").value,
+        destinationStation: document.getElementById("scheduleDestination").value,
+        journeyDate: document.getElementById("scheduleDate").value,
+        departureTime: document.getElementById("scheduleDeparture").value,
+        arrivalTime: document.getElementById("scheduleArrival").value,
+        totalSeats: Number(document.getElementById("scheduleSeats").value),
+        fare: Number(document.getElementById("scheduleFare").value)
+    };
+
+    const result = document.getElementById("scheduleResult");
+
+    try {
+        const response = await fetch("/api/admin/schedules", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(schedule)
+        });
+
+        if (!response.ok) {
+            throw new Error("Unable to add schedule");
+        }
+
+        const savedSchedule = await response.json();
+
+        result.innerHTML = `
+            <p>Schedule Added Successfully!</p>
+            <p>Schedule ID: ${savedSchedule.scheduleId}</p>
+        `;
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+async function loadAllBookings() {
+
+    const result = document.getElementById("adminBookingList");
+
+    try {
+        const response = await fetch("/api/admin/bookings");
+
+        if (!response.ok) {
+            throw new Error("Unable to load bookings");
+        }
+
+        const bookings = await response.json();
+
+        if (bookings.length === 0) {
+            result.innerHTML = "<p>No bookings found.</p>";
+            return;
+        }
+
+        result.innerHTML = bookings.map(booking => `
+            <div>
+                <p>PNR: ${booking.pnr}</p>
+                <p>Booking ID: ${booking.bookingId}</p>
+                <p>Amount: ₹${booking.totalAmount}</p>
+                <p>Status: ${booking.bookingStatus}</p>
+                <hr>
+            </div>
+        `).join("");
+
+    } catch (error) {
+        result.innerHTML = error.message;
+    }
+}
+
+</script>
+
+<div class="container">
+    <h2>Book Your Train Ticket</h2>
+
+    <input type="text" id="passengerName"
+           placeholder="Passenger Name">
+
+    <input type="number" id="passengerAge"
+           placeholder="Passenger Age">
+
+    <select id="passengerGender">
+        <option value="">Select Gender</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+        <option value="Other">Other</option>
+    </select>
+
+    <input type="number" id="scheduleId"
+           placeholder="Schedule ID">
+
+
+    <br>
+    <button onclick="bookTicket()">Book Ticket</button>
+
+    <div id="bookingResult"></div>
+</div>
+
+<div class="container">
+    <h2>Admin Panel</h2>
+
+    <h3>Add New Train</h3>
+
+    <input type="text" id="adminTrainNumber"
+           placeholder="Train Number">
+
+    <input type="text" id="adminTrainName"
+           placeholder="Train Name">
+
+    <button onclick="addTrain()">Add Train</button>
+
+    <div id="adminResult"></div>
+
+    <h3>All Trains</h3>
+
+    <button onclick="loadAdminTrains()">View All Trains</button>
+
+    <div id="adminTrainList"></div>
+
+    <h3>Add Train Schedule</h3>
+
+<input type="number" id="scheduleTrainId"
+       placeholder="Train ID">
+
+<input type="text" id="scheduleSource"
+       placeholder="Source Station">
+
+<input type="text" id="scheduleDestination"
+       placeholder="Destination Station">
+
+<input type="date" id="scheduleDate">
+
+<input type="time" id="scheduleDeparture"
+       placeholder="Departure Time">
+
+<input type="time" id="scheduleArrival"
+       placeholder="Arrival Time">
+
+<input type="number" id="scheduleSeats"
+       placeholder="Total Seats">
+
+<input type="number" id="scheduleFare"
+       placeholder="Fare">
+
+<button onclick="addSchedule()">Add Schedule</button>
+
+<div id="scheduleResult"></div>
+
+<h3>All Bookings</h3>
+
+<button onclick="loadAllBookings()">View All Bookings</button>
+
+<div id="adminBookingList"></div>
+</div>
+
+</body>
+</html>
