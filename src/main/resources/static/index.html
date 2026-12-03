@@ -165,70 +165,60 @@ hr {
     
 
 async function searchTrains() {
-
-    const results = document.getElementById("trainResults");
-
     const source = document.getElementById("source").value.trim();
     const destination = document.getElementById("destination").value.trim();
     const date = document.getElementById("journeyDate").value;
-console.log("Source:", source);
-console.log("Destination:", destination);
-console.log("Date:", date);
+    const result = document.getElementById("trainResults");
+
+    console.log("Source:", source);
+    console.log("Destination:", destination);
+    console.log("Date:", date);
+
     if (!source || !destination || !date) {
-        results.innerHTML = "Please enter source, destination and journey date.";
+        result.innerHTML = "Please enter all search details.";
         return;
     }
 
-    results.innerHTML = "Loading trains...";
+    result.innerHTML = "Loading trains...";
 
     try {
-        const response = await fetch(
-            `/api/schedules/search?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}&date=${encodeURIComponent(date)}`
-        );
+        const url = `/api/schedules/search?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}&date=${encodeURIComponent(date)}`;
+
+        console.log("Request URL:", url);
+
+        const response = await fetch(url);
 
         if (!response.ok) {
-            throw new Error("Unable to fetch train schedules");
+            throw new Error("Unable to search trains.");
         }
 
         const schedules = await response.json();
 
+        console.log("Schedules received:", schedules);
+
         if (schedules.length === 0) {
-            results.innerHTML = "<h3>No trains available for this route and date.</h3>";
+            result.innerHTML = "No trains found.";
             return;
         }
 
-        results.innerHTML = "<h3>Available Trains</h3>";
-
-        schedules.forEach(train => {
-
-            results.innerHTML += `
-                <div class="train-card">
-                    <h3>${train.trainName}</h3>
-
-                    <p>Train Number: ${train.trainNumber}</p>
-
-                    <p>From: ${train.sourceStation}</p>
-
-                    <p>To: ${train.destinationStation}</p>
-
-                    <p>Journey Date: ${train.journeyDate}</p>
-
-                    <p>Departure: ${train.departureTime}</p>
-
-                    <p>Arrival: ${train.arrivalTime}</p>
-
-                    <p>Available Seats: ${train.availableSeats}</p>
-
-                    <p>Fare: ₹${train.fare}</p>
-
-                    <hr>
-                </div>
-            `;
-        });
+        result.innerHTML = schedules.map(schedule => `
+            <div>
+                <h3>${schedule.trainNumber}</h3>
+                <p>Train Number: ${schedule.trainName}</p>
+                <p>Schedule ID: ${schedule.scheduleId}</p>
+                <p>${schedule.sourceStation} → ${schedule.destinationStation}</p>
+                <p>Journey Date: ${schedule.journeyDate}</p>
+                <p>Departure: ${schedule.departureTime}</p>
+                <p>Arrival: ${schedule.arrivalTime}</p>
+                <p>Available Seats: ${schedule.availableSeats}</p>
+                <p>Fare: ₹${schedule.fare}</p>
+            </div>
+            <hr>
+        `).join("");
 
     } catch (error) {
         console.error(error);
-        results.innerHTML = "Something went wrong while searching trains.";
+        result.innerHTML = error.message;
     }
 }
 
