@@ -171,7 +171,9 @@ async function searchTrains() {
     const source = document.getElementById("source").value.trim();
     const destination = document.getElementById("destination").value.trim();
     const date = document.getElementById("journeyDate").value;
-
+console.log("Source:", source);
+console.log("Destination:", destination);
+console.log("Date:", date);
     if (!source || !destination || !date) {
         results.innerHTML = "Please enter source, destination and journey date.";
         return;
